@@ -11,8 +11,17 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const db = openDb();
+let db;
 
+try {
+  db = openDb();
+  console.log(`[boot] database ready`);
+} catch (error) {
+  console.error(`[boot] database init failed`, error);
+  process.exit(1);
+}
+
+app.set("trust proxy", true);
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 
@@ -100,6 +109,9 @@ app.get("/api", (req, res) => {
 });
 
 app.get("/api/health", (req, res) => res.json({ ok: true }));
+app.get("/", (req, res) => {
+  res.sendFile(path.join(__dirname, "public", "index.html"));
+});
 
 // categories
 app.get("/api/categories", (req, res) => {
@@ -558,10 +570,28 @@ app.get("/api/orders", (req, res) => {
 
 // Start
 const PORT = process.env.PORT ? Number(process.env.PORT) : 3000;
-app.listen(PORT, () => {
+const HOST = process.env.HOST || "0.0.0.0";
+
+process.on("uncaughtException", (error) => {
+  console.error("[boot] uncaught exception", error);
+  process.exit(1);
+});
+
+process.on("unhandledRejection", (error) => {
+  console.error("[boot] unhandled rejection", error);
+  process.exit(1);
+});
+
+const server = app.listen(PORT, HOST, () => {
+  console.log(`[boot] listening on ${HOST}:${PORT}`);
   console.log(`✅ API server running: http://localhost:${PORT}`);
   console.log(`✅ Static: http://localhost:${PORT}/`);
   console.log(`✅ Swagger docs: http://localhost:${PORT}/docs`);
   console.log(`✅ OpenAPI JSON: http://localhost:${PORT}/openapi.json`);
   console.log(`✅ API meta: http://localhost:${PORT}/api/meta`);
+});
+
+server.on("error", (error) => {
+  console.error("[boot] listen failed", error);
+  process.exit(1);
 });
